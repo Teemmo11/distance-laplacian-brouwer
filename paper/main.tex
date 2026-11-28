@@ -1,0 +1,653 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,citecolor=blue!60!black,linkcolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\newtheorem{problem}[theorem]{Problem}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diam}{diam}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\Spec}{Spec}
+
+\newcommand{\DL}{D^{L}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\one}{\mathbf{1}}
+
+\title{On the Distance Laplacian Analog of Brouwer's Conjecture}
+\author{Teemmo}
+\hypersetup{pdftitle={On the Distance Laplacian Analog of Brouwer's Conjecture}, pdfauthor={Teemmo}}
+\date{}
+
+\subjclass[2020]{Primary 05C50; Secondary 05C12, 15A18, 15A42}
+\keywords{Distance Laplacian matrix, Brouwer's conjecture, Wiener index, Ky Fan inequality, Schur--Horn theorem, path graph, cycle graph, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Zhou, Wang, and Chai (2025) proposed a distance Laplacian analog of Brouwer's Laplacian conjecture: for every connected graph $G$ of order $n$ and every $1 \le r \le n$, the sum $U_r(G)$ of the $r$ largest eigenvalues of the distance Laplacian matrix $\DL(G)$ satisfies
+\[
+  U_r(G) \le W(G) + \binom{r+2}{3},
+\]
+where $W(G)$ is the Wiener index of $G$. Recently, Huang (2026) showed that this inequality holds for graphs of diameter at most $D$ when $n \ge \lfloor \frac{4}{9}(D+1)^3 \rfloor$ and for graphs with maximum degree $\Delta(G) = n - k$ when $n \ge 10$ ($k=2$) or $n \ge \lceil 5(k-1)^{3/2} \rceil$ ($k \ge 3$), and asked for sharper order thresholds.
+
+We establish four results that clarify the extremal landscape of this conjecture:
+\begin{enumerate}
+  \item \textbf{Complete refutation on paths:} Every path graph $P_n$ ($n \ge 4$) violates the conjecture, with asymptotic excess at least $\frac{3\sqrt{3}-5}{6}\,n^3 \approx 0.03269\,n^3$, proved via Schur--Horn majorization for $n \ge 9$ and exact integer orthogonal Rayleigh certificates for $4 \le n \le 8$.
+  \item \textbf{Bounded diameter.} Combining Huang's distance-threshold decomposition with Kothari and Tudose's proof of Brouwer's Laplacian conjecture (2026), we improve the sufficient order bound from order $D^3$ to order $D^{3/2}$.
+  With $A = D - \frac{1}{2}$, the inequality holds whenever
+  \[
+    n \ge \left\lceil 2A + \sqrt{\frac{4}{3}A^3 + \frac{4}{3}A^2 + \frac{1}{2}} \right\rceil.
+  \]
+  The minimum order threshold is $6$ at $D = 2$, and its growth as $D$ increases remains open.
+  \item \textbf{Maximum-degree bounds.} We determine the exact threshold $N^*(2) = 8$ for $\Delta(G) = n - 2$ via an elementary star-decomposition vertex-cover bound, showing that the $7$-vertex broom tree $B(3,4)$ violates the conjecture at $r = 4$ ($U_4 \ge \frac{4030}{67} > 60$). For general $\Delta(G) = n - k$, a shrinking vertex cover lemma ($|V_s| \le k + 1 - \lceil s/2 \rceil$) gives a sufficient order bound of $C_0 k^{3/2} + O(k)$ with $C_0 = \sqrt{(34+11\sqrt{11})/75} \approx 0.9694$. This improves Huang's leading constant by a factor greater than $5.15$.
+  \item \textbf{Verification for all cycles:} Every cycle $C_n$ ($n \ge 3$) satisfies the conjecture for all $1 \le r \le n$, with equality if and only if $(n,r) = (4,2)$. We give an elementary, trigonometry-free proof via a half-circle cut-metric decomposition of $C_n$.
+\end{enumerate}
+The Lean~4 development verifies the path violations and cycle inequalities, as well as spectral and combinatorial lemmas and an exact broom counterexample. The bounded-diameter and $\Delta(G)=n-2$ upper bounds take the ordinary Brouwer inequality as an explicit hypothesis.
+\end{abstract}
+
+\maketitle
+
+%======================================================================
+\section{Introduction}\label{sec:intro}
+%======================================================================
+
+Let $G = (V,E)$ be a finite, simple, connected graph of order $n = |V|$ and diameter $D = \diam(G)$. Let $D(G) = (d_G(u,v))_{u,v \in V}$ denote its distance matrix, $\Tr_G(v) = \sum_{u \in V} d_G(u,v)$ the \emph{transmission} of $v \in V$, and $W(G) = \frac{1}{2}\sum_{v \in V} \Tr_G(v)$ its \emph{Wiener index}. Introduced by Aouchiche and Hansen~\cite{AH2013}, the \emph{distance Laplacian matrix} of $G$ is
+\[
+  \DL(G) := \diag(\Tr_G) - D(G).
+\]
+It is real symmetric and positive semidefinite with kernel spanned by the all-ones vector $\one$. Denote its eigenvalues in non-increasing order by $\partial_1^L(G) \ge \partial_2^L(G) \ge \cdots \ge \partial_n^L(G) = 0$, and write $U_r(G) := \sum_{i=1}^r \partial_i^L(G)$ for the $r$-th partial sum ($1 \le r \le n$). Note that $U_n(G) = \tr(\DL(G)) = 2W(G)$.
+
+For the ordinary combinatorial Laplacian $L(H) = \diag(d_H) - A(H)$ of a simple graph $H$ with $e(H)$ edges and eigenvalues $\lambda_1(L(H)) \ge \cdots \ge \lambda_n(L(H)) = 0$, Brouwer~\cite{BH2012,HMT2010} conjectured that $S_r(H) := \sum_{i=1}^r \lambda_i(L(H)) \le e(H) + \binom{r+1}{2}$ for all $1 \le r \le n$. Following recent approximate progress by Lew~\cite{Lew2026}, Brouwer's Laplacian conjecture was proved in full generality by Kothari and Tudose~\cite{KT2026} (building on the Grone--Merris--Bai theorem~\cite{Bai2011}).
+
+In analogy with Brouwer's conjecture, Zhou, Wang, and Chai~\cite{ZWC2025} proposed the following distance Laplacian inequality.
+
+\begin{conjecture}[Zhou--Wang--Chai~\cite{ZWC2025}]\label{conj:ZWC}
+For every connected graph $G$ of order $n$ and every integer $1 \le r \le n$,
+\begin{equation}\label{eq:ZWC}
+  U_r(G) \le W(G) + \binom{r+2}{3}.
+\end{equation}
+\end{conjecture}
+
+Strictly speaking, Conjecture~\ref{conj:ZWC} already admits small counterexamples---for instance, the stars $K_{1,3}$ at $r = 2$ and $K_{1,4}$ at $r = 3$ both violate~\eqref{eq:ZWC} with excess $+1$---so the central research problem is to determine for which graph classes and order thresholds~\eqref{eq:ZWC} holds or fails. Mushtaq, Pirzada, and Khan~\cite{MPK2026} established~\eqref{eq:ZWC} for certain graphs of diameter~$3$ and~$4$ and for graphs with $\Delta(G) = n - 2$ when $n \ge 95$. Subsequently, Huang~\cite{Huang2026} used a decomposition of $\DL(G)$ into ordinary Laplacians of distance-threshold graphs and proved:
+\begin{itemize}
+  \item If $\diam(G) \le D$, then~\eqref{eq:ZWC} holds for all $n \ge \lfloor \frac{4}{9}(D+1)^3 \rfloor$;
+  \item Every diameter-$2$ graph satisfies~\eqref{eq:ZWC} except $K_{1,3}$ ($r=2$) and $K_{1,4}$ ($r=3$);
+  \item If $\Delta(G) = n - k$, then~\eqref{eq:ZWC} holds whenever $n \ge 10$ ($k=2$) or $n \ge \lceil 5(k-1)^{3/2} \rceil$ ($k \ge 3$).
+\end{itemize}
+In~\cite[Section~6]{Huang2026}, Huang explicitly posed the problem of sharpening the order thresholds for bounded diameter and large maximum degree.
+
+We give improved sufficient order bounds and study paths and cycles.
+\begin{itemize}
+  \item In Section~\ref{sec:paths}, we prove that \emph{every} path $P_n$ ($n \ge 4$) violates~\eqref{eq:ZWC}, with cubic excess $\Omega(n^3)$ (Theorem~\ref{thm:paths}).
+  \item In Section~\ref{sec:diameter}, we exploit Kothari--Tudose's resolution of Brouwer's conjecture~\cite{KT2026} and a sharp quadratic completion to improve Huang's cubic sufficient order bound to order $D^{3/2}$ (Theorem~\ref{thm:diameter}).
+  \item In Section~\ref{sec:maxdeg}, we establish a \emph{Shrinking Vertex Cover Lemma} (Lemma~\ref{lem:svc}), prove the exact optimal threshold $N^*(2) = 8$ for $\Delta(G) = n - 2$ with the $7$-vertex broom tree $B(3,4)$ as an explicit sharpness witness (Theorem~\ref{thm:delta2}), and improve Huang's general $\Delta(G) = n - k$ constant by a factor greater than $5.15$ (Proposition~\ref{prop:deltak}).
+  \item In Section~\ref{sec:cycles}, we prove via a trigonometry-free half-circle cut-metric decomposition that \emph{every} cycle $C_n$ ($n \ge 3$) satisfies~\eqref{eq:ZWC}, with equality if and only if $(n,r) = (4,2)$ (Theorem~\ref{thm:cycles}). The contrast shows that large diameter alone does not force a violation of~\eqref{eq:ZWC}.
+  \item In Section~\ref{sec:lean}, we document the scope and hypotheses of the companion Lean~4 and Mathlib development and highlight three open problems.
+\end{itemize}
+
+%======================================================================
+\section{Preliminaries}\label{sec:prelim}
+%======================================================================
+
+For a real symmetric $n \times n$ matrix $M$ with eigenvalues $\mu_1(M) \ge \cdots \ge \mu_n(M)$, write $S_r(M) := \sum_{i=1}^r \mu_i(M)$ ($1 \le r \le n$). We use three standard consequences of the spectral theorem (see~\cite{Fan1949,BH2012}).
+
+\begin{lemma}[Ky Fan variational principle, Schur--Horn, and subadditivity]\label{lem:spectral}
+Let $A, B \in \R^{n \times n}$ be real symmetric matrices and $1 \le r \le n$.
+\begin{enumerate}
+  \item For any pairwise orthogonal nonzero vectors $v_1,\dots,v_r \in \R^n$,
+  \[
+    S_r(A) \ge \sum_{j=1}^r \frac{v_j^\top A v_j}{\|v_j\|_2^2}.
+  \]
+  \item For any subset $I \subseteq \{1,\dots,n\}$ of size $|I| = r$, $S_r(A) \ge \sum_{i \in I} A_{ii}$.
+  \item $S_r(A + B) \le S_r(A) + S_r(B)$.
+\end{enumerate}
+\end{lemma}
+
+Following Huang~\cite{Huang2026}, for a connected graph $G = (V,E)$ and integer $s \ge 2$, let $Y_s(G)$ denote the simple graph on $V$ in which two distinct vertices $u, v$ are adjacent if and only if $d_G(u,v) \ge s$.
+
+\begin{lemma}[Distance-threshold decomposition~\cite{Huang2026}]\label{lem:decomp}
+Let $G$ be a connected graph of order $n$ and diameter at most $D \ge 2$. Then
+\[
+  \DL(G) = L(K_n) + \sum_{s=2}^D L(Y_s(G))
+  \qquad\text{and}\qquad
+  W(G) = \binom{n}{2} + \sum_{s=2}^D e(Y_s(G)).
+\]
+\end{lemma}
+
+\begin{proof}
+For all $u, v \in V$, $d_G(u,v) = \mathbf{1}_{u \ne v} + \sum_{s=2}^D \mathbf{1}_{d_G(u,v) \ge s}$. Summing over $v$ gives $\Tr_G(u) = (n-1) + \sum_{s=2}^D \deg_{Y_s(G)}(u)$, from which both identities follow immediately.
+\end{proof}
+
+We will invoke the recent resolution of Brouwer's Laplacian conjecture.
+
+\begin{theorem}[Kothari--Tudose~\cite{KT2026}]\label{thm:brouwer}
+For every simple graph $H$ of order $n$ and every $1 \le r \le n$,
+\[
+  S_r(H) \le e(H) + \binom{r+1}{2}.
+\]
+\end{theorem}
+
+For graphs with a small vertex cover, we use the following stronger linear bound, for which we give a self-contained elementary proof (avoiding any appeal to the Grone--Merris--Bai theorem).
+
+\begin{lemma}[Elementary vertex-cover Laplacian bound]\label{lem:vc}
+Let $H = (V,E)$ be a simple graph of order $n$ and let $S \subseteq V$ be a vertex cover of $H$ of size $\tau = |S|$. Then for every $1 \le r \le n$,
+\[
+  S_r(H) \le e(H) + \tau r.
+\]
+\end{lemma}
+
+\begin{proof}
+Assign each edge of $H$ to one of its endpoints in $S$, partitioning $E(H)$ into $\tau$ edge-disjoint stars $T_1,\dots,T_\tau$. Isolated vertices are allowed in each star. Then $L(H) = \sum_{j=1}^\tau L(T_j)$ and $\sum_{j=1}^\tau e(T_j) = e(H)$. By Lemma~\ref{lem:spectral}(3), it suffices to show $S_r(T) \le e(T) + r$ for a single star $T$ centered at $v$ with $m = e(T)$ leaves $N = N_T(v)$.
+Write $U = \{v\} \cup N$ for its support.
+
+Define $u \in \R^V$ by $u_v = m$, $u_w = -1$ for $w \in N$, and $u_z = 0$ for $z \notin U$. Direct entrywise verification yields the decomposition
+\[
+  L(T) = M_1 + M_2,
+  \qquad
+  M_1 := \frac{1}{m+1}\,u u^\top,
+  \qquad
+  M_2 := I_U - \frac{1}{m+1}\,\one_U \one_U^\top,
+\]
+where $I_U$ and $\one_U$ denote the identity and all-ones vector supported on $U$ (zero outside $U$). The rank-at-most-one matrix $M_1$ is positive semidefinite with trace $\frac{m^2+m}{m+1} = m$, so $S_r(M_1) \le \tr(M_1) = m$. For every $x \in \R^V$,
+\[
+  x^\top M_2 x = \sum_{a \in U} x_a^2 - \frac{1}{m+1}\left(\sum_{a \in U} x_a\right)^2 \le \sum_{a \in V} x_a^2 = \|x\|_2^2,
+\]
+so every eigenvalue of $M_2$ is at most $1$, giving $S_r(M_2) \le r$. By Lemma~\ref{lem:spectral}(3), $S_r(T) \le S_r(M_1) + S_r(M_2) \le m + r = e(T) + r$.
+\end{proof}
+
+%======================================================================
+\section{Complete Refutation on Path Graphs}\label{sec:paths}
+%======================================================================
+
+For $n \in \{1,2,3\}$, the path $P_n$ satisfies~\eqref{eq:ZWC}: in particular, $P_3$ has $W(P_3) = 4$ and $\Spec(\DL(P_3)) = \{5,3,0\}$, giving equality at $r = 1$ ($5 = 4+1$) and $r = 2$ ($8 = 4+4$) and strict inequality at $r = 3$ ($8 < 14$). From $n = 4$ onward, every path violates~\eqref{eq:ZWC} with cubic excess.
+
+\begin{theorem}\label{thm:paths}
+For every integer $n \ge 4$, there exists $r \in \{1,\dots,n\}$ such that $P_n$ violates~\eqref{eq:ZWC}. Moreover,
+\[
+  \liminf_{n \to \infty} \frac{1}{n^3} \max_{1 \le r \le n}
+  \left( U_r(P_n) - W(P_n) - \binom{r+2}{3} \right)
+  \ge \frac{3\sqrt{3} - 5}{6} \approx 0.032692.
+\]
+\end{theorem}
+
+\begin{proof}
+Label the vertices of $P_n$ consecutively by $1, 2, \dots, n$. Then $W(P_n) = \binom{n+1}{3}$, and the transmission of vertex $k$ is
+\[
+  \Tr_{P_n}(k) = \sum_{j=1}^{k-1} (k-j) + \sum_{j=k+1}^{n} (j-k) = \binom{k}{2} + \binom{n-k+1}{2}.
+\]
+By symmetry, $\Tr_{P_n}(k) = \Tr_{P_n}(n+1-k)$, and the sequence is decreasing toward the center of the path.
+
+\smallskip
+\noindent\textbf{Case 1: $n \ge 9$.}
+For any integer $t$ with $1 \le t \le \lfloor n/2 \rfloor$, take the $r = 2t$ outermost vertices $I = \{1,\dots,t\} \cup \{n-t+1,\dots,n\}$. By Lemma~\ref{lem:spectral}(2) (Schur--Horn) and the hockey-stick identity $\sum_{k=1}^t \binom{k}{2} = \binom{t+1}{3}$,
+\[
+  U_{2t}(P_n) \ge \sum_{k \in I} \Tr_{P_n}(k)
+  = 2\sum_{k=1}^t \left[\binom{k}{2} + \binom{n-k+1}{2}\right]
+  = 2\binom{t+1}{3} + 2\binom{n+1}{3} - 2\binom{n-t+1}{3}.
+\]
+Define the Schur--Horn excess
+\[
+  \Delta_{\mathrm{SH}}(n,2t)
+  := \sum_{k \in I} \Tr_{P_n}(k) - W(P_n) - \binom{2t+2}{3}
+  = \binom{n+1}{3} + 2\binom{t+1}{3} - 2\binom{n-t+1}{3} - \binom{2t+2}{3}.
+\]
+Set $q := \lfloor n/3 \rfloor \ge 3$ and $t = q$ (so $r = 2q \le n$). Using $6\binom{m+1}{3} = m^3 - m$, direct expansion in the three residue classes modulo $3$ gives:
+\begin{align*}
+  6\,\Delta_{\mathrm{SH}}(3q,\, 2q)   &= q(5q^2 - 12q - 5) \ge 3(45 - 36 - 5) = 12 > 0,\\
+  6\,\Delta_{\mathrm{SH}}(3q+1,\, 2q) &= q(5q^2 - 9q - 8) \ge 3(45 - 27 - 8) = 30 > 0,\\
+  6\,\Delta_{\mathrm{SH}}(3q+2,\, 2q) &= 5q^3 - 6q^2 - 17q - 6 = (q-3)(5q^2+9q+10) + 24 \ge 24 > 0.
+\end{align*}
+Thus $U_{2\lfloor n/3 \rfloor}(P_n) > W(P_n) + \binom{2\lfloor n/3 \rfloor + 2}{3}$ for every $n \ge 9$.
+
+\smallskip
+\noindent\textbf{Case 2: $4 \le n \le 8$.}
+For each $n \in \{4,5,6,7,8\}$, Table~\ref{tab:path-certs} exhibits $r$ explicit pairwise orthogonal nonzero integer vectors $v_1,\dots,v_r \in \Z^n$ whose Rayleigh quotient sum $\sum_{j=1}^r \frac{v_j^\top \DL(P_n) v_j}{\|v_j\|_2^2}$ strictly exceeds $W(P_n) + \binom{r+2}{3}$. By Lemma~\ref{lem:spectral}(1), $U_r(P_n) > W(P_n) + \binom{r+2}{3}$ in every case.
+
+\begin{table}[htbp]
+\centering
+\caption{Exact integer orthogonal Rayleigh certificates refuting~\eqref{eq:ZWC} on $P_4,\dots,P_8$. Each witness sum strictly exceeds $W(P_n) + \binom{r+2}{3}$.}
+\label{tab:path-certs}
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabular}{@{}ccclcc@{}}
+\toprule
+$n$ & $r$ & $W + \binom{r+2}{3}$ & Pairwise orthogonal vectors $v_1,\dots,v_r \in \Z^n$ & $\sum \frac{v_j^\top \DL v_j}{\|v_j\|_2^2}$ & Exact $U_r(P_n)$ \\
+\midrule
+$4$ & $2$ & $14$  & $(1,0,0,-1),\; (-1,1,1,-1)$ & $15$ & $13+\sqrt{5} \approx 15.236$ \\
+\addlinespace[2pt]
+$5$ & $3$ & $30$  & $(1,0,0,0,-1),\; (-1,1,1,1,-1),\; (0,-1,0,1,0)$ & $\frac{163}{5} = 32.6$ & $33.000$ \\
+\addlinespace[2pt]
+$6$ & $4$ & $55$  & \begin{tabular}[t]{@{}l@{}}$(1,1,0,0,-1,-1),\; (-1,1,1,1,1,-1),$\\ $(1,-1,0,0,1,-1),\; (0,-1,1,1,-1,0)$\end{tabular} & $\frac{175}{3} \approx 58.333$ & $60.246$ \\
+\addlinespace[2pt]
+$7$ & $4$ & $76$  & \begin{tabular}[t]{@{}l@{}}$(1,1,0,0,0,-1,-1),\; (-1,0,0,0,0,0,-1),$\\ $(1,-1,0,0,0,1,-1),\; (0,-1,1,1,1,-1,0)$\end{tabular} & $\frac{388}{5} = 77.6$ & $84.734$ \\
+\addlinespace[2pt]
+$8$ & $5$ & $119$ & \begin{tabular}[t]{@{}l@{}}$(1,1,0,0,0,0,-1,-1),\; (1,0,0,0,0,0,0,1),$\\ $(-1,1,0,0,0,0,-1,1),\; (0,-1,1,1,1,1,-1,0),$\\ $(0,0,-1,0,0,1,0,0)$\end{tabular} & $\frac{373}{3} \approx 124.333$ & $133.248$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\smallskip
+\noindent\textbf{Asymptotic constant.}
+Let $\theta \in (0,1)$ and set $t = \lfloor \theta n / 2 \rfloor$, so $2t/n \to \theta$ as $n \to \infty$. Then
+\[
+  \lim_{n \to \infty} \frac{\Delta_{\mathrm{SH}}(n,2t)}{n^3}
+  = \frac{1 + 2(\theta/2)^3 - 2(1-\theta/2)^3 - \theta^3}{6}
+  = \frac{-\theta^3 - 3\theta^2 + 6\theta - 2}{12}.
+\]
+The cubic $-\theta^3 - 3\theta^2 + 6\theta - 2$ has derivative $-3(\theta^2 + 2\theta - 2)$, whose unique root in $(0,1)$ is $\theta^* = \sqrt{3} - 1 \approx 0.73205$. Evaluating at $\theta^*$ yields $\frac{3\sqrt{3}-5}{6} \approx 0.032692$.
+\end{proof}
+
+%======================================================================
+\section{A Sufficient Order Bound for Bounded-Diameter Graphs}\label{sec:diameter}
+%======================================================================
+
+Huang~\cite[Theorem~3.3]{Huang2026} proved that~\eqref{eq:ZWC} holds for all connected graphs with $\diam(G) \le D$ whenever $n \ge \lfloor \frac{4}{9}(D+1)^3 \rfloor$. Applying Kothari and Tudose's proof of Brouwer's conjecture (Theorem~\ref{thm:brouwer}) inside Lemma~\ref{lem:decomp} and optimizing the resulting cubic-quadratic inequality gives a sufficient order bound of order $D^{3/2}$.
+
+\begin{theorem}\label{thm:diameter}
+Let $G$ be a connected graph of order $n$ and diameter at most $D \ge 2$, and set $A := D - \frac{1}{2} \ge \frac{3}{2}$. Then $G$ satisfies~\eqref{eq:ZWC} for all $1 \le r \le n$ whenever
+\[
+  n \ge N_{\mathrm{diam}}(D) := \left\lceil 2A + \sqrt{\frac{4}{3}A^3 + \frac{4}{3}A^2 + \frac{1}{2}} \right\rceil.
+\]
+In particular, $N_{\mathrm{diam}}(D) = \frac{2}{\sqrt{3}}\,D^{3/2} + 2D + O(D^{1/2})$.
+\end{theorem}
+
+\begin{proof}
+We treat $r = n$ and $1 \le r \le n - 1$ separately.
+
+\smallskip
+\noindent\textbf{Case $r = n$.}
+Since $d_G(u,v) \le D$ for all $u,v$, we have $W(G) \le D\binom{n}{2}$. Because $U_n(G) = 2W(G)$, inequality~\eqref{eq:ZWC} at $r = n$ follows from $D\binom{n}{2} \le \binom{n+2}{3}$, equivalently $n^2 - (3D-3)n + (3D+2) \ge 0$, which holds whenever $n \ge 3D - 3$. Since $A \ge \frac{3}{2}$, we have $N_{\mathrm{diam}}(D) > 2A + A = 3D - \frac{3}{2} > 3D - 3$.
+
+\smallskip
+\noindent\textbf{Case $1 \le r \le n - 1$.}
+By Lemmas~\ref{lem:decomp} and~\ref{lem:spectral}(3), the fact that $S_r(K_n) = rn$ for $r \le n - 1$, and Theorem~\ref{thm:brouwer} applied to each $Y_s(G)$ ($2 \le s \le D$),
+\begin{align*}
+  U_r(G)
+  &\le S_r(K_n) + \sum_{s=2}^D S_r(Y_s(G)) \\
+  &\le rn + \sum_{s=2}^D \left(e(Y_s(G)) + \binom{r+1}{2}\right)
+   = W(G) + rn - \binom{n}{2} + (D-1)\binom{r+1}{2}.
+\end{align*}
+Write $a := D - 1 \ge 1$ (so $A = a + \frac{1}{2}$). Inequality~\eqref{eq:ZWC} holds provided $P(n,r) \ge 0$, where
+\[
+  P(n,r)
+  := 6\left[\binom{n}{2} - rn + \binom{r+2}{3} - a\binom{r+1}{2}\right]
+  = 3\left(n - r - \frac{1}{2}\right)^2 - \frac{3}{4} - r(r+1)(3a + 1 - r).
+\]
+If $r \ge 3a + 1$, then $3a + 1 - r \le 0$ and $n \ge r + 1$ implies $n - r - \frac{1}{2} \ge \frac{1}{2}$, so $P(n,r) \ge \frac{3}{4} - \frac{3}{4} = 0$.
+
+Assume now that $1 \le r \le 3a$, and set $x := r + \frac{1}{2}$. Then $r(r+1) = x^2 - \frac{1}{4}$ and $3a + 1 - r = 3A - x > 0$, whence
+\[
+  \frac{1}{4} + \frac{r(r+1)(3a+1-r)}{3}
+  = \frac{x^2(3A-x)}{3} + \frac{3 - (3A-x)}{12}
+  < \frac{x^2(3A-x)}{3} + \frac{1}{4}.
+\]
+Thus $P(n,r) \ge 0$ is implied by $n \ge x + \sqrt{\frac{1}{3}x^2(3A-x) + \frac{1}{4}}$. Write $x = At$ with $t \in (0,3)$.
+\begin{itemize}
+  \item If $t \in (0,2]$, then $4 - t^2(3-t) = (t-2)^2(t+1) \ge 0$, so
+  \[
+    At + \sqrt{\frac{1}{3}A^3 t^2(3-t) + \frac{1}{4}}
+    \le 2A + \sqrt{\frac{4}{3}A^3 + \frac{1}{4}}
+    < N_{\mathrm{diam}}(D).
+  \]
+  \item If $t \in (2,3)$, set $u := t - 2 \in (0,1)$. Then $t^2(3-t) = 4 - 3u^2 - u^3 \le 4 - 3u^2$. Applying the Cauchy--Schwarz inequality to $A u + \sqrt{A^3(\frac{4}{3} - u^2) + \frac{1}{4}}$ gives
+  \begin{align*}
+    A(2+u) + \sqrt{A^3\!\left(\frac{4}{3} - u^2\right) + \frac{1}{4}}
+    &\le 2A + \sqrt{(A^2 + A^3)\left(u^2 + \frac{4}{3} - u^2 + \frac{1}{4A^3}\right)} \\
+    &= 2A + \sqrt{\frac{4}{3}A^3 + \frac{4}{3}A^2 + \frac{1}{4} + \frac{1}{4A}}.
+  \end{align*}
+  Since $A \ge \frac{3}{2}$, we have $\frac{1}{4} + \frac{1}{4A} \le \frac{5}{12} < \frac{1}{2}$, so $n \ge N_{\mathrm{diam}}(D)$ forces $P(n,r) \ge 0$. \qedhere
+\end{itemize}
+\end{proof}
+
+\begin{remark}[Sharpness of the analytical threshold and diameter $2$]\label{rem:diam-sharp}
+Within the decomposition inequality $P(n,r) \ge 0$, substituting $r = \lfloor 2A \rfloor$ shows that $n \ge 2A + \sqrt{\frac{4}{3}A^3 + O(A^2)} = \frac{2}{\sqrt{3}}D^{3/2} + 2D + O(D^{1/2})$ is necessary; hence the leading term and the order-$D$ term are sharp for this particular sufficient polynomial condition. The minimum threshold for graphs of diameter at most $D$ remains open. At $D = 2$ ($A = \frac{3}{2}$), Theorem~\ref{thm:diameter} yields $N_{\mathrm{diam}}(2) = \lceil 3 + \sqrt{8} \rceil = 6$, which is \emph{exact} (since $K_{1,4}$ has $n = 5$ and $D = 2$) and immediately reduces the entire diameter-$2$ classification of~\cite[Section~4]{Huang2026} to $n \le 5$. Moreover, even without~\cite{KT2026}, substituting Lew's approximate bound~\cite{Lew2026} into the same argument preserves the leading $\frac{2}{\sqrt{3}}D^{3/2} + O(D^{5/4})$ scaling. Table~\ref{tab:diam} compares $N_{\mathrm{diam}}(D)$ against Huang's bound.
+\end{remark}
+
+\begin{table}[htbp]
+\centering
+\caption{Bounded-diameter order thresholds ensuring~\eqref{eq:ZWC} for all $1 \le r \le n$.}
+\label{tab:diam}
+\renewcommand{\arraystretch}{1.12}
+\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+$D$ & Huang~\cite{Huang2026}: $\lfloor \frac{4}{9}(D+1)^3 \rfloor$ & $N_{\mathrm{diam}}(D)$ & Exact for $P(n,r) \ge 0$ & Largest failure found \\
+\midrule
+$2$   & $12$        & $\mathbf{6}$ (tight) & $6$     & $5$ ($K_{1,4}$) \\
+$3$   & $28$        & $\mathbf{11}$        & $11$    & $8$ (double broom) \\
+$4$   & $55$        & $\mathbf{16}$        & $16$    & $10$ \\
+$5$   & $96$        & $\mathbf{22}$        & $21$    & $12$ \\
+$10$  & $591$       & $\mathbf{55}$        & $55$    & $21$ \\
+$20$  & $4{,}116$   & $\mathbf{141}$       & $141$   & $44$ \\
+$50$  & $58{,}956$  & $\mathbf{506}$       & $505$   & --- \\
+$100$ & $457{,}911$ & $\mathbf{1{,}351}$   & $1{,}351$ & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%======================================================================
+\section{Exact Optimal Threshold for $\Delta(G) = n - 2$ and Shrinking Vertex Covers}\label{sec:maxdeg}
+%======================================================================
+
+We now turn to graphs with large maximum degree $\Delta(G) = n - k$ ($k \ge 2$). The key structural observation is that vertices at larger distances from a maximum-degree vertex $v$ form a \emph{shrinking} hierarchy of vertex covers for the distance-threshold graphs $Y_s(G)$.
+
+\begin{lemma}[Shrinking Vertex Cover Lemma]\label{lem:svc}
+Let $G = (V,E)$ be a connected graph of order $n$ having a vertex $v$ of degree $n - k$, where $2 \le k \le n$. Let $C := N_G[v]$ be the closed neighborhood of $v$, and let $X := V \setminus C$ (so $|X| = k - 1$). Then:
+\begin{enumerate}
+  \item $d_G(v,u) \le k$ for every $u \in V$, and $\diam(G) \le k + 1$.
+  \item For every integer $s$ with $3 \le s \le k + 1$, the set
+  \[
+    V_s := \{x \in X : d_G(v,x) \ge \lceil s/2 \rceil\}
+  \]
+  is a vertex cover of $Y_s(G)$ satisfying $|V_s| \le k + 1 - \lceil s/2 \rceil$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Every vertex at distance $t \ge 2$ from $v$ lies in $X$. If some $u \in V$ had $d_G(v,u) \ge k + 1$, then the vertices at steps $2, 3, \dots, k+1$ along a shortest $v$--$u$ path would yield $k$ distinct vertices in $X$, contradicting $|X| = k - 1$. Thus $d_G(v,u) \le k$ for all $u \in V$.
+
+For the diameter bound, let $a, b \in V$. If $a \in C$ (so $d_G(a,v) \le 1$), then $d_G(a,b) \le 1 + d_G(v,b) \le k + 1$; symmetrically if $b \in C$. If $a, b \in X$ and $d_G(a,b) \ge k + 2$, let $p_0, p_1, \dots, p_\ell$ ($\ell \ge k+2$) be a shortest $a$--$b$ path. The $k + 3$ vertices $p_0,\dots,p_{k+2}$ are distinct, and at most $|X| = k - 1$ of them lie in $X$. Moreover, if $p_{t_1}, p_{t_2} \in C$ with $t_1 \le t_2$, then $t_2 - t_1 = d_G(p_{t_1}, p_{t_2}) \le d_G(p_{t_1}, v) + d_G(v, p_{t_2}) \le 2$, so at most $3$ vertices among $p_0,\dots,p_{k+2}$ can lie in $C$. This yields $k + 3 \le (k - 1) + 3 = k + 2$, a contradiction. Hence $\diam(G) \le k + 1$.
+
+(2) Let $3 \le s \le k + 1$, write $q := \lceil s/2 \rceil \ge 2$, and let $\{a,b\} \in E(Y_s(G))$, so $d_G(a,b) \ge s$. We cannot have $a, b \in C$ since $\diam_G(C) \le 2 < s$. If $a \in C$ and $b \in X$, then $d_G(v,b) \ge d_G(a,b) - 1 \ge s - 1 \ge q$, so $b \in V_s$; symmetrically if $b \in C$ and $a \in X$. If $a, b \in X$, then $d_G(v,a) + d_G(v,b) \ge d_G(a,b) \ge s$, so $\max\{d_G(v,a), d_G(v,b)\} \ge \lceil s/2 \rceil = q$, and at least one of $a, b$ belongs to $V_s$. Thus $V_s$ is a vertex cover of $Y_s(G)$.
+
+Finally, if $V_s = \emptyset$, then $|V_s| = 0 \le k + 1 - q$ trivially. Otherwise pick $x_0 \in V_s$ and a shortest $v$--$x_0$ path. Its vertices at distances $2, 3, \dots, q - 1$ from $v$ give $q - 2$ distinct elements of $X \setminus V_s$, whence $|V_s| \le |X| - (q - 2) = (k - 1) - (q - 2) = k + 1 - q$.
+\end{proof}
+
+Applying Lemma~\ref{lem:svc} at $k = 2$ together with Lemma~\ref{lem:vc} completely determines the exact threshold $N^*(2)$ for $\Delta(G) = n - 2$, improving Mushtaq--Pirzada--Khan ($n \ge 95$~\cite{MPK2026}) and Huang ($n \ge 10$~\cite{Huang2026}) down to the best possible value.
+
+\begin{theorem}[Exact optimal threshold $N^*(2) = 8$]\label{thm:delta2}
+\leavevmode
+\begin{enumerate}
+  \item Every connected graph $G$ of order $n \ge 8$ with $\Delta(G) = n - 2$ satisfies~\eqref{eq:ZWC} for all $1 \le r \le n$.
+  \item The bound $n \ge 8$ is sharp: on $n = 7$ vertices, the broom tree $B(3,4)$ (obtained by attaching four leaves to one endpoint of $P_3$) is connected, satisfies $\Delta(B(3,4)) = 5 = 7 - 2$, and violates~\eqref{eq:ZWC} at $r = 4$ with
+  \[
+    U_4(B(3,4)) \ge \frac{4030}{67} \approx 60.14925 > 60 = W(B(3,4)) + \binom{6}{3}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Let $v \in V$ have degree $n - 2$, and let $X = V \setminus N_G[v]$. By Lemma~\ref{lem:svc} with $k = 2$, $|X| = 1$, $\diam(G) \le 3$, and $V_3 \subseteq X$ is a vertex cover of $Y_3(G)$ of size at most $1$ (so $X$ itself is a $1$-vertex cover of $Y_3(G)$).
+
+For $r = n \ge 8$, $W(G) \le 3\binom{n}{2} = \frac{3}{2}n(n-1) \le \frac{1}{6}n(n+1)(n+2) = \binom{n+2}{3}$, so~\eqref{eq:ZWC} holds.
+
+For $1 \le r \le n - 1$, Lemmas~\ref{lem:decomp}, \ref{lem:spectral}(3), \ref{lem:vc} (on $Y_3(G)$ with $|X| = 1$), and Theorem~\ref{thm:brouwer} (on $Y_2(G)$) yield
+\begin{align*}
+  U_r(G)
+  &\le rn + \left(e(Y_2(G)) + \binom{r+1}{2}\right) + \bigl(e(Y_3(G)) + r\bigr) \\
+  &= W(G) + rn - \binom{n}{2} + \binom{r+1}{2} + r.
+\end{align*}
+Therefore $W(G) + \binom{r+2}{3} - U_r(G) \ge \frac{1}{6}Q(n,r)$, where
+\[
+  Q(n,r)
+  := 6\left[\binom{n}{2} - rn + \binom{r+2}{3} - \binom{r+1}{2} - r\right]
+   = 3\left(n - r - \frac{1}{2}\right)^2 - \frac{3}{4} + r(r - 5)(r + 2).
+\]
+If $r \ge 5$, then $r(r-5)(r+2) \ge 0$ and $n \ge r + 1$ gives $3(n-r-\frac{1}{2})^2 - \frac{3}{4} \ge 0$, so $Q(n,r) \ge 0$. For $r \in \{1,2,3,4\}$ and $n \ge 8$, we have $\frac{\partial Q}{\partial n} = 6(n - r - \frac{1}{2}) > 0$ and
+\[
+  Q(8,1) = 114, \qquad Q(8,2) = 66, \qquad Q(8,3) = 30, \qquad Q(8,4) = 12,
+\]
+all strictly positive. Thus $Q(n,r) \ge 0$ for all $1 \le r \le n - 1$.
+
+(2) Label the vertices of $B(3,4)$ by $\{0,1,2,3,4,5,6\}$, where $0$--$1$--$2$ is a path of length~$2$ and $3,4,5,6$ are leaves adjacent to $0$. Vertex $0$ has degree $5=7-2$. The transmissions are $(7,10,15,12,12,12,12)$. Thus $W(B(3,4)) = \frac{1}{2}(7 + 10 + 15 + 48) = 40$, so $W(B(3,4)) + \binom{6}{3} = 60$. The following four nonzero integer vectors are pairwise orthogonal
+\begin{align*}
+  v_1 &= (-1,1,7,-2,-2,-2,-2)^\top, & v_2 &= (0,0,0,1,-1,0,0)^\top,\\
+  v_3 &= (0,0,0,1,1,-2,0)^\top,     & v_4 &= (0,0,0,1,1,1,-3)^\top.
+\end{align*}
+Because $3,4,5,6$ are twin leaves at pairwise distance $2$ and transmission $12$, each of $v_2, v_3, v_4$ is an exact eigenvector of $\DL(B(3,4))$ with eigenvalue $12 + 2 = 14$. Direct matrix-vector multiplication yields $\|v_1\|_2^2 = 67$ and $v_1^\top \DL(B(3,4)) v_1 = 1216$. By Lemma~\ref{lem:spectral}(1),
+\[
+  U_4(B(3,4)) \ge \frac{1216}{67} + 14 + 14 + 14 = \frac{4030}{67} \approx 60.14925 > 60. \qedhere
+\]
+\end{proof}
+
+\begin{remark}
+Direct numerical diagonalization gives $U_4(B(3,4)) \approx 60.19315$ (excess $+0.19315$). Moreover, an exhaustive computational search over $2^{15} = 32{,}768$ edge masks with one degree-$5$ vertex fixed, filtering for connectivity and maximum degree $5$ (carried out in our companion verification scripts) confirms that $B(3,4)$ is the \emph{unique} counterexample up to isomorphism on $n = 7$ vertices with $\Delta(G) = 5$.
+\end{remark}
+
+For general $k \ge 3$, combining Lemma~\ref{lem:svc}, Lemma~\ref{lem:vc}, and Theorem~\ref{thm:brouwer} yields an improvement by a factor exceeding $5.15$ in the leading constant of Huang's sufficient bound $\lceil 5(k-1)^{3/2} \rceil$.
+
+\begin{proposition}[Sufficient order for general $\Delta(G) = n - k$]\label{prop:deltak}
+Let $G$ be a connected graph of order $n$ with $\Delta(G) = n - k$ ($k \ge 3$). Then~\eqref{eq:ZWC} holds for all $1 \le r \le n$ whenever
+\[
+  n \ge C_0\, k^{3/2} + 2k + O(k^{1/2}),
+  \qquad\text{where}\quad
+  C_0 := \sqrt{\frac{34 + 11\sqrt{11}}{75}} \approx 0.969418.
+\]
+\end{proposition}
+
+\begin{proof}
+By Lemma~\ref{lem:svc}, $\diam(G) \le k + 1$ and each $Y_s(G)$ ($3 \le s \le k+1$) has a vertex cover $V_s$ with $|V_s| \le k + 1 - \lceil s/2 \rceil$. For each $s \in \{3,\dots,k+1\}$, taking the minimum of Theorem~\ref{thm:brouwer} and Lemma~\ref{lem:vc} yields
+\[
+  S_r(Y_s(G)) - e(Y_s(G)) \le \min\!\left(\binom{r+1}{2},\; \bigl(k + 1 - \lceil s/2 \rceil\bigr) r\right).
+\]
+Using Theorem~\ref{thm:brouwer} on $Y_2(G)$ and completing the square in $n$ as in Theorem~\ref{thm:diameter}, inequality~\eqref{eq:ZWC} for $1 \le r \le n - 1$ holds provided
+\[
+  \frac{1}{2}\left(n - r - \frac{1}{2}\right)^2
+  \ge \frac{1}{8} + \binom{r+1}{2} + \sum_{s=3}^{k+1} \min\!\left(\binom{r+1}{2},\; \bigl(k + 1 - \lceil s/2 \rceil\bigr) r\right) - \binom{r+2}{3}.
+\]
+Setting $r = \alpha k$ ($\alpha > 0$) and dividing the right-hand side by $k^3$, the Riemann sum converges with $O(k^{-1})$ error to
+\[
+  F(\alpha) := \int_0^1 \min\!\left(\frac{\alpha^2}{2},\; \Bigl(1 - \frac{u}{2}\Bigr)\alpha\right) du - \frac{\alpha^3}{6}.
+\]
+For $0 < \alpha \le 1$, the integrand is identically $\frac{\alpha^2}{2}$, giving $F(\alpha) = \frac{\alpha^2}{2} - \frac{\alpha^3}{6} \le \frac{1}{3}$. For $1 \le \alpha \le 2$, splitting at $u = 2 - \alpha$ yields
+\[
+  F(\alpha)
+  = (2-\alpha)\frac{\alpha^2}{2} + \alpha \int_{2-\alpha}^1 \Bigl(1 - \frac{u}{2}\Bigr) du - \frac{\alpha^3}{6}
+  = \frac{-5\alpha^3 + 12\alpha^2 - 3\alpha}{12}.
+\]
+For $\alpha \ge 2$, the integrand is $(1 - u/2)\alpha$, giving $F(\alpha) = \frac{3}{4}\alpha - \frac{\alpha^3}{6} \le \frac{1}{6}$. On $[1,2]$, $F'(\alpha) = \frac{-15\alpha^2 + 24\alpha - 3}{12}$ vanishes uniquely at $\alpha^* = \frac{4+\sqrt{11}}{5} \approx 1.4633$, where $5(\alpha^*)^2 = 8\alpha^* - 1$ implies
+\[
+  2F(\alpha^*)
+  = \frac{-5(\alpha^*)^3 + 12(\alpha^*)^2 - 3\alpha^*}{6}
+  = \frac{4(\alpha^*)^2 - 2\alpha^*}{6}
+  = \frac{34 + 11\sqrt{11}}{75} = C_0^2.
+\]
+Hence $(n - r - \frac{1}{2})^2 \ge 2F(\alpha)k^3 + O(k^2)$ holds for all $1 \le r \le n - 1$ once $n \ge C_0 k^{3/2} + 2k + O(k^{1/2})$ (the $r = n$ case holds already for $n \ge 3k$).
+\end{proof}
+
+%======================================================================
+\section{Elementary Proof for All Cycles $C_n$}\label{sec:cycles}
+%======================================================================
+
+In stark contrast to paths $P_n$, every cycle $C_n$ satisfies~\eqref{eq:ZWC}. Although $\DL(C_n)$ is a circulant matrix whose eigenvalues can be computed via the discrete Fourier transform, we present a remarkably short, trigonometry-free proof using a half-circle cut-metric decomposition of the cyclic distance.
+
+\begin{theorem}\label{thm:cycles}
+For every integer $n \ge 3$ and every $1 \le r \le n$, the cycle graph $C_n$ satisfies~\eqref{eq:ZWC}:
+\[
+  U_r(C_n) \le W(C_n) + \binom{r+2}{3},
+\]
+with equality if and only if $(n,r) = (4,2)$.
+\end{theorem}
+
+\begin{proof}
+Identify $V(C_n)$ with $\Z/n\Z$, let $m := \lfloor n/2 \rfloor$, and let $T := \Tr_{C_n}(0) = \lfloor n^2/4 \rfloor$ be the common transmission of every vertex. Then $W(C_n) = \frac{n}{2}T$.
+
+\smallskip
+\noindent\textbf{Step 1: Half-circle cut-metric identity.}
+For each $k \in \Z/n\Z$, let $H_k := \{k, k+1, \dots, k+m-1\} \subset \Z/n\Z$ be the clockwise arc of length $m$ starting at $k$, with indicator $\one_{H_k} : \Z/n\Z \to \{0,1\}$. We claim that for all $u, v \in \Z/n\Z$,
+\begin{equation}\label{eq:cut-metric}
+  \sum_{k \in \Z/n\Z} \bigl(\one_{H_k}(u) - \one_{H_k}(v)\bigr)^2 = 2\,d_{C_n}(u,v).
+\end{equation}
+Indeed, let $d = d_{C_n}(u,v) \le m$; by rotational symmetry we may assume $u = 0$ and $v = d$. An arc $H_k$ contains $0$ if and only if $k \in \{-m+1,\dots,0\}$ (a set of size $m$), and contains $d$ if and only if $k \in \{d-m+1,\dots,d\}$ (also of size $m$). Since $0 \le d \le m$, the two intervals intersect in $\{d-m+1,\dots,0\}$ of size $m - d$, so their symmetric difference has size $2m - 2(m-d) = 2d$, establishing~\eqref{eq:cut-metric}.
+
+\smallskip
+\noindent\textbf{Step 2: Spectral bound $U_r(C_n) \le (r+1)T$ for $1 \le r \le n - 1$.}
+Using $(\one_{H_k}(u) - \one_{H_k}(v))^2 = \one_{H_k}(u) + \one_{H_k}(v) - 2\one_{H_k}(u)\one_{H_k}(v)$ and $\sum_k \one_{H_k}(u) = m$, we obtain for every vector $x \in \R^{\Z/n\Z}$:
+\begin{align*}
+  x^\top D(C_n) x
+  &= \frac{1}{2}\sum_{k \in \Z/n\Z} \sum_{u,v} \bigl(\one_{H_k}(u) + \one_{H_k}(v) - 2\one_{H_k}(u)\one_{H_k}(v)\bigr) x_u x_v \\
+  &= m\left(\sum_{u} x_u\right)^2 - \sum_{k \in \Z/n\Z} \left(\sum_{u \in H_k} x_u\right)^2.
+\end{align*}
+Since $\DL(C_n) = T I - D(C_n)$, it follows that for every unit vector $x \in \R^{\Z/n\Z}$ with $x \perp \one$ (i.e., $\sum_u x_u = 0$),
+\[
+  x^\top \DL(C_n) x = T + \sum_{k \in \Z/n\Z} \left(\sum_{u \in H_k} x_u\right)^2 \ge T.
+\]
+Because $\DL(C_n)\one = 0$ corresponds to the smallest eigenvalue $\partial_n^L(C_n) = 0$, every remaining eigenvector is orthogonal to $\one$, and hence $\partial_i^L(C_n) \ge T$ for all $1 \le i \le n - 1$. Since $\sum_{i=1}^{n-1} \partial_i^L(C_n) = \tr(\DL(C_n)) = nT$, we obtain for every $1 \le r \le n - 1$:
+\begin{equation}\label{eq:cycle-Ur}
+  U_r(C_n) = nT - \sum_{i=r+1}^{n-1} \partial_i^L(C_n) \le nT - (n-1-r)T = (r+1)T.
+\end{equation}
+
+\smallskip
+\noindent\textbf{Step 3: Unified AM--GM finish.}
+First, at $r = n$, we have $W(C_n) = \frac{n}{2}\lfloor n^2/4 \rfloor \le \frac{n^3}{8} < \frac{n(n+1)(n+2)}{6} = \binom{n+2}{3}$ for all $n \ge 3$, giving strict inequality in~\eqref{eq:ZWC}.
+
+Next, observe that $W(C_n) = \frac{n}{2}T \ge T^{3/2}$ for all $n \ge 3$ (if $n = 2m$, $\frac{n}{2}T = m^3 = T^{3/2}$; if $n = 2m+1$, $T = m(m+1)$ and $(m+\frac{1}{2})^2 = m^2 + m + \frac{1}{4} > T$). Set $M := \sqrt{T}$. By the three-term AM--GM inequality applied to $\frac{(r+1)^3}{6}$, $\frac{M^3}{2}$, and $\frac{M^3}{2}$,
+\[
+  \frac{(r+1)^3}{6} + M^3
+  \ge 3\left(\frac{(r+1)^3 M^6}{24}\right)^{1/3}
+  = \left(\frac{9}{8}\right)^{1/3} (r+1) T.
+\]
+Combining this with~\eqref{eq:cycle-Ur} and $\binom{r+2}{3} = \frac{(r+1)^3 - (r+1)}{6}$ gives, for all $1 \le r \le n - 1$,
+\[
+  W(C_n) + \binom{r+2}{3} - U_r(C_n)
+  \ge (r+1)\left[\left(\Bigl(\frac{9}{8}\Bigr)^{1/3} - 1\right) T - \frac{1}{6}\right].
+\]
+For $n \ge 5$, we have $T = \lfloor n^2/4 \rfloor \ge 6$. Since $\left(\frac{26}{25}\right)^3 = \frac{17576}{15625} < \frac{9}{8}$, it follows that $\left(\frac{9}{8}\right)^{1/3} - 1 > \frac{1}{25}$, and therefore
+\[
+  \left(\Bigl(\frac{9}{8}\Bigr)^{1/3} - 1\right) T - \frac{1}{6}
+  > \frac{6}{25} - \frac{1}{6} = \frac{11}{150} > 0,
+\]
+yielding strict inequality in~\eqref{eq:ZWC} for all $n \ge 5$ and $1 \le r \le n - 1$.
+
+Finally, we check $n \in \{3,4\}$ directly:
+\begin{itemize}
+  \item For $C_3 = K_3$: $W = 3$, $\Spec(\DL(C_3)) = \{3,3,0\}$, so $U_1 = 3 < 4$ and $U_2 = 6 < 7$.
+  \item For $C_4$: $W = 8$, $\Spec(\DL(C_4)) = \{8,4,4,0\}$, so $U_1 = 8 < 9$, $U_2 = 12 = 8 + \binom{4}{3}$ (equality), and $U_3 = 16 < 18$.
+\end{itemize}
+Hence~\eqref{eq:ZWC} holds for all $n \ge 3$ and $1 \le r \le n$, with equality if and only if $(n,r) = (4,2)$.
+\end{proof}
+
+\begin{remark}[Exact circulant spectrum and transmission skewness]
+For completeness, the discrete Fourier transform of $\DL(C_n)$ gives the exact nonzero eigenvalues $\lambda_{2j} = m^2$ ($1 \le j \le m-1$) and $\lambda_{2s+1} = m^2 + \csc^2\!\left(\frac{(2s+1)\pi}{2m}\right)$ ($0 \le s \le m-1$) for $C_{2m}$, and $\lambda_{2j} = m(m+1) + \frac{1}{4}\sec^2\!\left(\frac{\pi j}{2m+1}\right)$, $\lambda_{2j-1} = m(m+1) + \frac{1}{4}\csc^2\!\left(\frac{(2j-1)\pi}{2(2m+1)}\right)$ ($1 \le j \le m$) for $C_{2m+1}$, confirming that the bound~\eqref{eq:cycle-Ur} is actually tight on $C_{2m}$ for $m \le r \le 2m - 1$.
+
+More conceptually, Theorems~\ref{thm:paths} and~\ref{thm:cycles} demonstrate that large diameter $\Theta(n)$ does \emph{not} by itself force a violation of~\eqref{eq:ZWC}. For any subset $S \subseteq V(G)$ of size $r$, the identity
+\[
+  \sum_{u \in S} \Tr_G(u) - W(G)
+  = \sum_{\{u,v\} \subseteq S} d_G(u,v) - \sum_{\{u,v\} \subseteq V \setminus S} d_G(u,v)
+\]
+shows that Schur--Horn refutations arise from \emph{transmission skewness}---the ability to select a high-transmission peripheral set $S$ whose internal distance sum vastly exceeds that of its core complement $V \setminus S$. Paths maximize this asymmetry, whereas cycles are transmission-regular and exhibit zero skewness.
+\end{remark}
+
+%======================================================================
+\section{Formal Verification in Lean 4 and Open Problems}\label{sec:lean}
+%======================================================================
+
+\subsection{Lean 4 formalization}
+The companion development uses Lean~4 (\texttt{v4.20.0}) and Mathlib. Table~\ref{tab:lean} lists the audited statements and hypotheses.
+
+\begin{table}[htbp]
+\centering
+\caption{Lean modules and formalized results. The ten audited declarations use \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}.}
+\label{tab:lean}
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.68\linewidth}@{}}
+\toprule
+Module & Formalized results and external hypotheses \\
+\midrule
+\texttt{Basic.lean} & Definitions and proofs from Mathlib of Lemma~\ref{lem:spectral} (\texttt{schurHorn\_le}, \texttt{kyFan\_add\_le}) using the spectral theorem. \\
+\texttt{Theorem1\_Paths} & \textbf{Unconditional} Theorem~\ref{thm:paths}: Schur--Horn for $n \ge 9$, exact $\Z$ certificates via \texttt{decide} for $4 \le n \le 8$. \\
+\texttt{Theorem2\_Diameter} & Lemma~\ref{lem:decomp}; \textbf{unconditional} Cauchy--Schwarz bound and Theorem~\ref{thm:diameter} with Theorem~\ref{thm:brouwer} as an explicit hypothesis. \\
+\texttt{Theorem3\_MaxDegree} & \textbf{Unconditional} Lemma~\ref{lem:svc}, Lemma~\ref{lem:vc}, and $B(3,4)$ sharpness; Theorem~\ref{thm:delta2}(1) (taking Theorem~\ref{thm:brouwer} on $Y_2$ as an explicit hypothesis). \\
+\texttt{Theorem4\_Cycles} & \textbf{Unconditional} Theorem~\ref{thm:cycles} via the half-circle cut-metric proof of Section~\ref{sec:cycles}. \\
+\texttt{Audit.lean} + root & Library entry point and \texttt{\#print axioms} verification for all ten main results. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The Lean statements of the diameter and maximum-degree upper bounds take the ordinary Brouwer inequality (Theorem~\ref{thm:brouwer}) as an explicit parameter. The unconditional Lean results include Lemma~\ref{lem:spectral}, Lemma~\ref{lem:vc}, Lemma~\ref{lem:svc}, Theorem~\ref{thm:paths}, the $B(3,4)$ sharpness witness of Theorem~\ref{thm:delta2}(2), and the inequality in Theorem~\ref{thm:cycles}. The paper also gives a path excess asymptotic, a general $\Delta(G)=n-k$ sufficient bound, and a cycle equality characterization outside the scope of the audited Lean statements.
+
+\subsection{Open problems}
+Our results and computational experiments point to three natural open questions.
+
+\begin{problem}[True scaling of the bounded-diameter threshold]
+Let $n^*(D)$ denote the smallest integer such that every connected graph of order $n \ge n^*(D)$ and diameter at most $D$ satisfies~\eqref{eq:ZWC}. Theorem~\ref{thm:diameter} shows $n^*(D) = O(D^{3/2})$ (and $n^*(2) = 6$), while numerical searches over double brooms and blown-up paths (Table~\ref{tab:diam}) currently produce counterexamples only up to $n \approx 2.2\,D$. Does $n^*(D)$ grow linearly as $\Theta(D)$, as $\Theta(D^{3/2})$, or at an intermediate exponent?
+\end{problem}
+
+\begin{problem}[Exact thresholds $N^*(k)$ for $\Delta(G) = n - k$, $k \ge 3$]
+Theorem~\ref{thm:delta2} determines $N^*(2) = 8$, and Proposition~\ref{prop:deltak} proves $N^*(k) \le (C_0 + o(1))k^{3/2}$. What are the exact values of $N^*(3)$ and $N^*(4)$, and what is the true asymptotic growth rate of $N^*(k)$?
+\end{problem}
+
+\begin{problem}[Transmission-regular graphs]
+Does every transmission-regular connected graph satisfy Conjecture~\ref{conj:ZWC}? Theorem~\ref{thm:cycles} settles all cycles $C_n$, and every transmission-regular graph of diameter at most~$2$ is regular and hence satisfies~\eqref{eq:ZWC} (since neither $K_{1,3}$ nor $K_{1,4}$ is regular~\cite{Huang2026}). Extending this to all distance-regular or vertex-transitive graphs would be a natural next step.
+\end{problem}
+
+%======================================================================
+\begin{thebibliography}{99}
+
+\bibitem{AH2013}
+M.~Aouchiche and P.~Hansen,
+\emph{Two Laplacians for the distance matrix of a graph},
+Linear Algebra Appl.\ \textbf{439} (2013), no.~1, 21--33.
+
+\bibitem{Bai2011}
+H.~Bai,
+\emph{The Grone--Merris conjecture},
+Trans.\ Amer.\ Math.\ Soc.\ \textbf{363} (2011), no.~8, 4463--4474.
+
+\bibitem{BH2012}
+A.~E.~Brouwer and W.~H.~Haemers,
+\emph{Spectra of Graphs},
+Universitext, Springer, New York, 2012.
+
+\bibitem{Fan1949}
+K.~Fan,
+\emph{On a theorem of Weyl concerning eigenvalues of linear transformations.\ I},
+Proc.\ Natl.\ Acad.\ Sci.\ USA \textbf{35} (1949), no.~11, 652--655.
+
+\bibitem{HMT2010}
+W.~H.~Haemers, A.~Mohammadian, and B.~Tayfeh-Rezaie,
+\emph{On the sum of Laplacian eigenvalues of graphs},
+Linear Algebra Appl.\ \textbf{432} (2010), no.~9, 2214--2221.
+
+\bibitem{Huang2026}
+S.~Huang,
+\emph{On a distance Laplacian analog of Brouwer's conjecture for several classes of graphs},
+AIMS Math.\ \textbf{11} (2026), no.~10, 33617--33633, \href{https://doi.org/10.3934/math.20261314}{doi:10.3934/math.20261314}.
+
+\bibitem{KT2026}
+P.~K.~Kothari and S.~Tudose,
+\emph{On Brouwer's Laplacian conjecture},
+preprint, arXiv:2606.12197 (2026).
+
+\bibitem{Lew2026}
+A.~Lew,
+\emph{An approximate version of Brouwer's Laplacian conjecture},
+preprint, arXiv:2601.17575 (2026).
+
+\bibitem{MPK2026}
+U.~Mushtaq, S.~Pirzada, and S.~Khan,
+\emph{On the sum of the eigenvalues of the distance Laplacian matrix of graphs with diameter three and four},
+Rev.\ Uni\'on Mat.\ Argent.\ \textbf{69} (2026), no.~1, 193--202, \href{https://doi.org/10.33044/revuma.5147}{doi:10.33044/revuma.5147}.
+
+\bibitem{ZWC2025}
+Y.~Zhou, L.~Wang, and Y.~Chai,
+\emph{Brouwer type conjecture for the eigenvalues of distance Laplacian matrix of a graph},
+Comput.\ Appl.\ Math.\ \textbf{44} (2025), Paper no.~138, \href{https://doi.org/10.1007/s40314-025-03095-0}{doi:10.1007/s40314-025-03095-0}.
+
+\end{thebibliography}
+
+\end{document}

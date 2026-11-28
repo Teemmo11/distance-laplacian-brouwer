@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite it using the metadata below."
+title: "On the Distance Laplacian Analog of Brouwer's Conjecture"
+type: software
+authors:
+  - given-names: Teemmo
+repository-code: https://github.com/Teemmo11/distance-laplacian-brouwer
